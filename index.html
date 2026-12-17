@@ -376,8 +376,7 @@
                 seasonTitle: 'TOTAL DRAMA ISLAND',
                 bgMain: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1920&q=80',
                 bgElimination: 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1920&q=80',
-                avatarShape: 'avatar-circle',
-                swapTeamMode: 'off'
+                avatarShape: 'avatar-circle'
             },
             teams: [
                 { id: 't1', name: 'Screaming Gophers', color: '#16a34a' },
@@ -755,7 +754,6 @@
                         const record = list.find(s => s.id === id);
                         if (record) {
                             state.config = { ...state.config, ...record.config };
-                            if (!state.builder.swapMode) state.builder.swapMode = 'off';
                             state.teams = record.teams;
                             state.characters = record.characters;
                             state.episodes = record.episodes;
