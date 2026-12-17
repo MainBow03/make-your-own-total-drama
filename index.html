@@ -401,6 +401,8 @@
                 isMerge: false,
                 losingTeamId: null,
                 immuneId: null,
+                extraVoteId: '',
+                statuetteId: '',
                 votes: [],
                 safeOrder: [],
                 eliminatedId: null,
@@ -1104,6 +1106,8 @@
         function resetBuilderTemp() {
             state.builder.losingTeamId = null;
             state.builder.immuneId = null;
+            state.builder.extraVoteId = '';
+            state.builder.statuetteId = '';
             state.builder.votes = [];
             state.builder.safeOrder = [];
             state.builder.eliminatedId = null;
@@ -1474,6 +1478,21 @@
                             }).join('')}
                         </div>
 
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 w-full mb-5">
+                            <label class="bg-gray-950/80 border border-yellow-700/50 rounded-xl p-3 text-sm text-yellow-200 font-bold">⭐ EXTRA VOTO
+                                <select onchange="setEpisodeAdvantage('extraVoteId', this.value)" class="mt-2 w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-white text-xs">
+                                    <option value="">Nessuno</option>
+                                    ${eligibleVoters.map(c => `<option value="${c.id}" ${state.builder.extraVoteId === c.id ? 'selected' : ''}>${c.name} — il suo voto vale x2</option>`).join('')}
+                                </select>
+                            </label>
+                            <label class="bg-gray-950/80 border border-purple-700/50 rounded-xl p-3 text-sm text-purple-200 font-bold">🏆 STATUETTA IMMUNITÀ
+                                <select onchange="setEpisodeAdvantage('statuetteId', this.value)" class="mt-2 w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-white text-xs">
+                                    <option value="">Nessuno</option>
+                                    ${eligibleVoters.map(c => `<option value="${c.id}" ${state.builder.statuetteId === c.id ? 'selected' : ''}>${c.name} — si salva se è il più votato</option>`).join('')}
+                                </select>
+                            </label>
+                        </div>
+
                         <!-- Registered Votes -->
                         <div class="w-full max-h-[30vh] overflow-y-auto custom-scroll flex flex-col gap-2 items-center pr-2">
                             ${state.builder.votes.length === 0 ? '<p class="text-gray-500 text-sm italic">No custom votes recorded. If you proceed, they will be determined automatically!</p>' : ''}
@@ -1751,6 +1770,12 @@
             `);
         }
 
+        function setEpisodeAdvantage(key, characterId) {
+            if (!['extraVoteId', 'statuetteId'].includes(key)) return;
+            state.builder[key] = characterId || '';
+            renderBuilderPreviewArea();
+        }
+
         function addVoteBuilder(voterId, votedId) {
             state.builder.votes = state.builder.votes.filter(v => v.voterId !== voterId);
             state.builder.votes.push({ voterId, votedId });
@@ -1768,7 +1793,7 @@
             const tallies = {};
             eligibleChars.forEach(c => tallies[c.id] = 0);
             state.builder.votes.forEach(v => {
-                if(tallies[v.votedId] !== undefined) tallies[v.votedId]++;
+                if(tallies[v.votedId] !== undefined) tallies[v.votedId] += (v.voterId === state.builder.extraVoteId ? 2 : 1);
             });
 
             let safeChars = eligibleChars.filter(c => c.id !== eliminatedId);
@@ -1806,10 +1831,16 @@
             let eligibleChars = state.builder.isMerge ? state.builder.activeCastCache : state.builder.activeCastCache.filter(c => c.teamId === state.builder.losingTeamId);
             eligibleChars.forEach(c => tallies[c.id] = 0);
 
-            state.builder.votes.forEach(v => { tallies[v.votedId] = (tallies[v.votedId] || 0) + 1; });
-            let maxVotes = 0;
-            for(let id in tallies) { if(tallies[id] > maxVotes) maxVotes = tallies[id]; }
-            const tiedIds = Object.keys(tallies).filter(id => tallies[id] === maxVotes);
+            state.builder.votes.forEach(v => { tallies[v.votedId] = (tallies[v.votedId] || 0) + (v.voterId === state.builder.extraVoteId ? 2 : 1); });
+            let maxVotes = Math.max(0, ...Object.values(tallies));
+            let tiedIds = Object.keys(tallies).filter(id => tallies[id] === maxVotes);
+            if (state.builder.statuetteId && tiedIds.includes(state.builder.statuetteId)) {
+                const unprotected = Object.keys(tallies).filter(id => id !== state.builder.statuetteId);
+                if (unprotected.length) {
+                    maxVotes = Math.max(...unprotected.map(id => tallies[id]));
+                    tiedIds = unprotected.filter(id => tallies[id] === maxVotes);
+                }
+            }
 
             if (tiedIds.length === 1) {
                 state.builder.eliminatedId = tiedIds[0];
@@ -1886,6 +1917,8 @@
                 losingTeamId: state.builder.losingTeamId,
                 immuneId: state.builder.immuneId,
                 votes: [...state.builder.votes],
+                extraVoteId: state.builder.extraVoteId || null,
+                statuetteId: state.builder.statuetteId || null,
                 safeOrder: [...state.builder.safeOrder],
                 eliminatedId: state.builder.eliminatedId,
                 isSwap, swap: swapData, earlySwap,
@@ -2890,6 +2923,7 @@
         window.addVoteBuilder = addVoteBuilder;
         window.removeVoteBuilder = removeVoteBuilder;
         window.resolveTieBuilder = resolveTieBuilder;
+        window.setEpisodeAdvantage = setEpisodeAdvantage;
         window.handleCeremonyClick = handleCeremonyClick;
         window.undoEliminatedBuilder = undoEliminatedBuilder;
         window.saveVisualEpisode = saveVisualEpisode;
