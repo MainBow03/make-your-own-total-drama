@@ -750,6 +750,7 @@
                         const record = list.find(s => s.id === id);
                         if (record) {
                             state.config = { ...state.config, ...record.config };
+                            if (!state.config.swapTeamMode) state.config.swapTeamMode = 'off';
                             state.teams = record.teams;
                             state.characters = record.characters;
                             state.episodes = record.episodes;
@@ -2371,7 +2372,8 @@
                 screen.style.backgroundImage = `linear-gradient(rgba(15,23,42,0.72), rgba(15,23,42,0.92)), url('${state.config.bgMain}')`;
                 const opening = slide.type === 'SWAP_START', info = opening ? slide.data.earlySwap : slide.data.swap;
                 const camper = getChar(info.characterId), destination = getTeam(info.toTeamId), partner = info.partnerId ? getChar(info.partnerId) : null;
-                screen.innerHTML = `<div class="flex flex-col items-center justify-center text-center p-8 max-w-3xl fade-in"><span class="text-indigo-300 font-black uppercase tracking-[0.3em] text-xs mb-4">${opening ? 'Episode twist' : 'Campfire twist'}</span><h1 class="text-5xl md:text-7xl text-white td-font mb-8">${opening ? 'TEAM CHANGE!' : 'YOU ARE NOT ELIMINATED!'}</h1><div class="flex items-center justify-center gap-5 md:gap-10 bg-gray-950/80 border border-indigo-400/40 rounded-3xl p-6 md:p-8 shadow-2xl"><div class="flex flex-col items-center"><img src="${camper.img}" class="w-28 h-28 ${state.config.avatarShape} border-4 border-indigo-400"><b class="text-white td-font text-xl mt-3">${camper.name}</b></div><span class="text-4xl text-indigo-300">⇄</span><div class="flex flex-col items-center">${partner ? `<img src="${partner.img}" class="w-28 h-28 ${state.config.avatarShape} border-4 border-indigo-400"><b class="text-white td-font text-xl mt-3">${partner.name}</b>` : `<div class="w-28 h-28 rounded-full bg-indigo-950 border-4 border-indigo-400 flex items-center justify-center text-4xl">🏕️</div><b class="text-white td-font text-xl mt-3">${destination?.name || 'Destination team'}</b>`}</div></div><p class="text-indigo-200 text-sm mt-6 max-w-xl">${opening ? 'The host has changed the team lineup before the challenge.' : (info.choiceReason || info.reason || 'A new team arrangement changes the game.')}</p>${!opening && info.reason ? `<p class="text-gray-300 italic text-sm mt-3 max-w-xl">“${info.reason}”</p>` : ''}<p class="text-gray-500 text-xs mt-5">The contestant remains in the competition.</p></div>`;
+                const fromTeam = getTeam(info.fromTeamId);
+                screen.innerHTML = `<div class="flex flex-col items-center justify-center text-center p-8 max-w-3xl fade-in"><span class="text-indigo-300 font-black uppercase tracking-[0.3em] text-xs mb-4">${opening ? 'Episode twist' : 'Campfire twist'}</span><h1 class="text-5xl md:text-7xl text-white td-font mb-8">${opening ? 'TEAM CHANGE!' : 'YOU ARE NOT ELIMINATED!'}</h1><div class="flex items-center justify-center gap-5 md:gap-10 bg-gray-950/80 border border-indigo-400/40 rounded-3xl p-6 md:p-8 shadow-2xl"><div class="flex flex-col items-center"><img src="${camper.img}" class="w-28 h-28 ${state.config.avatarShape} border-4 border-indigo-400"><b class="text-white td-font text-xl mt-3">${camper.name}</b><span class="text-xs text-gray-400 mt-1">${fromTeam?.name || 'Original team'}</span></div><span class="text-4xl text-indigo-300">⇄</span><div class="flex flex-col items-center">${partner ? `<img src="${partner.img}" class="w-28 h-28 ${state.config.avatarShape} border-4 border-indigo-400"><b class="text-white td-font text-xl mt-3">${partner.name}</b><span class="text-xs text-gray-400 mt-1">${fromTeam?.name || 'Other team'}</span>` : `<div class="w-28 h-28 rounded-full bg-indigo-950 border-4 border-indigo-400 flex items-center justify-center text-4xl">🏕️</div><b class="text-white td-font text-xl mt-3">${destination?.name || 'Destination team'}</b><span class="text-xs text-gray-400 mt-1">New team</span>`}</div></div><p class="text-indigo-200 text-sm mt-6 max-w-xl">${opening ? 'The host has changed the team lineup before the challenge.' : (info.choiceReason || info.reason || 'A new team arrangement changes the game.')}</p>${!opening && info.reason ? `<p class="text-gray-300 italic text-sm mt-3 max-w-xl">“${info.reason}”</p>` : ''}<p class="text-gray-500 text-xs mt-5">The contestant remains in the competition.</p></div>`;
             }
             else if (slide.type === 'ELIMINATION_REVEAL') {
                 screen.style.backgroundImage = `linear-gradient(rgba(15,23,42,0.85), rgba(15,23,42,0.95)), url('${state.config.bgElimination}')`;
@@ -2836,6 +2838,7 @@
         }
 
         // Exposing modular scoped features to the window object to allow standard onclick events
+        window.state = state;
         window.changePhase = changePhase;
         window.resumeSavedPhase = resumeSavedPhase;
         window.confirmResetState = confirmResetState;
