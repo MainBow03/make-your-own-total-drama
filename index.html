@@ -474,11 +474,12 @@
                     const parsed = JSON.parse(saved);
                     state.phase = parsed.phase || state.phase;
                     if(parsed.config) state.config = { ...state.config, ...parsed.config };
-                    if (!state.builder.swapMode) state.config.swapTeamMode = 'off';
+                    
                     if(parsed.teams) state.teams = parsed.teams;
                     if(parsed.characters) state.characters = parsed.characters;
                     if(parsed.episodes) state.episodes = parsed.episodes;
                     if(parsed.builder) state.builder = { ...state.builder, ...parsed.builder };
+                    if (!['off','early','transfer','exchange'].includes(state.builder.swapMode)) state.builder.swapMode = 'off';
                     if(parsed.player) state.player = { ...state.player, ...parsed.player };
                 } catch(e) { console.error("Could not load state", e); }
             }
@@ -754,11 +755,12 @@
                         const record = list.find(s => s.id === id);
                         if (record) {
                             state.config = { ...state.config, ...record.config };
-                            if (!state.config.swapTeamMode) state.config.swapTeamMode = 'off';
+                            if (!state.builder.swapMode) state.builder.swapMode = 'off';
                             state.teams = record.teams;
                             state.characters = record.characters;
                             state.episodes = record.episodes;
                             state.builder = { ...state.builder, ...record.builder };
+                            if (!['off','early','transfer','exchange'].includes(state.builder.swapMode)) state.builder.swapMode = 'off';
                             state.player = { ...state.player, ...record.player };
                             state.phase = record.phase || 'setup';
 
@@ -1588,7 +1590,7 @@
 
                             if (isEliminated) {
                                 bgBorder = "border-red-600 bg-red-950/40 filter grayscale";
-                                iconOverlay = `<div class="absolute inset-0 ${['transfer','exchange'].includes(state.config.swapTeamMode) && !state.builder.isMerge ? 'bg-indigo-600/20' : 'bg-red-600/20'} rounded-full"></div><div class="absolute -bottom-2 ${['transfer','exchange'].includes(state.config.swapTeamMode) && !state.builder.isMerge ? 'bg-indigo-500 text-white' : 'bg-red-600 text-white'} text-[9px] font-black px-2.5 py-0.5 rounded-full shadow">${['transfer','exchange'].includes(state.config.swapTeamMode) && !state.builder.isMerge ? 'SWAP TEAM' : 'ELIMINATED'}</div>`;
+                                iconOverlay = `<div class="absolute inset-0 ${['transfer','exchange'].includes(state.builder.swapMode) && !state.builder.isMerge ? 'bg-indigo-600/20' : 'bg-red-600/20'} rounded-full"></div><div class="absolute -bottom-2 ${['transfer','exchange'].includes(state.builder.swapMode) && !state.builder.isMerge ? 'bg-indigo-500 text-white' : 'bg-red-600 text-white'} text-[9px] font-black px-2.5 py-0.5 rounded-full shadow">${['transfer','exchange'].includes(state.builder.swapMode) && !state.builder.isMerge ? 'SWAP TEAM' : 'ELIMINATED'}</div>`;
                             } else if (isSafe) {
                                 const order = state.builder.safeOrder.indexOf(c.id) + 1;
                                 bgBorder = "border-green-500 bg-green-950/30";
@@ -1615,8 +1617,8 @@
                         <div class="w-full max-w-2xl z-30 slide-up bg-gray-950/95 border border-indigo-500/30 p-4 rounded-2xl shadow-2xl mt-8">
                             <label class="block text-indigo-200 font-bold text-[10px] mb-2 uppercase tracking-widest">Reason / Swap explanation</label>
                             <textarea oninput="state.builder.eliminationReason = this.value" class="w-full bg-gray-900 border border-gray-800 rounded-lg p-3 text-gray-200 text-sm focus:border-indigo-400 focus:outline-none transition resize-none custom-scroll" rows="2" placeholder="Explain the decision...">${state.builder.eliminationReason || ''}</textarea>
-                            ${['transfer','exchange'].includes(state.config.swapTeamMode) && !state.builder.isMerge ? `<div class="mt-3 pt-3 border-t border-indigo-500/20"><label class="block text-indigo-300 font-bold text-[10px] mb-2 uppercase tracking-widest">🔀 Swap destination</label>
-                            ${state.config.swapTeamMode === 'transfer' ? `<select id="swap-target-team" onchange="state.builder.swapTargetTeamId=this.value" class="w-full bg-gray-900 border border-indigo-500/40 rounded-lg p-3 text-white text-xs"><option value="">Choose the team this camper joins…</option>${state.teams.filter(t=>t.id!==state.builder.losingTeamId).map(t=>`<option value="${t.id}" ${state.builder.swapTargetTeamId===t.id?'selected':''}>${t.name}</option>`).join('')}</select>` : `<p class="text-[11px] text-gray-400 mb-2">Choose a member of another team. Both contestants exchange teams.</p><div class="flex flex-wrap gap-2 justify-center">${state.builder.activeCastCache.filter(c=>c.teamId && c.teamId!==state.builder.losingTeamId).map(c=>`<button onclick="selectSwapPartner('${c.id}')" class="flex items-center gap-2 p-2 rounded-xl border ${state.builder.swapPartnerId===c.id?'border-indigo-400 bg-indigo-950':'border-gray-700 bg-gray-900'}"><img src="${c.img}" class="w-9 h-9 ${state.config.avatarShape}"><span class="text-xs text-white font-bold">${c.name}</span></button>`).join('')}</div><label class="block text-indigo-300 font-bold text-[10px] mt-3 mb-1 uppercase tracking-widest">Custom motivation during the choice</label><textarea oninput="state.builder.swapReason=this.value" rows="2" class="w-full bg-gray-900 border border-indigo-500/30 rounded-lg p-3 text-gray-200 text-sm" placeholder="Write what the contestant says and why they chose this person…">${state.builder.swapReason || ''}</textarea>`}</div>` : ''}
+                            ${['transfer','exchange'].includes(state.builder.swapMode) && !state.builder.isMerge ? `<div class="mt-3 pt-3 border-t border-indigo-500/20"><label class="block text-indigo-300 font-bold text-[10px] mb-2 uppercase tracking-widest">🔀 Swap destination</label>
+                            ${state.builder.swapMode === 'transfer' ? `<select id="swap-target-team" onchange="state.builder.swapTargetTeamId=this.value" class="w-full bg-gray-900 border border-indigo-500/40 rounded-lg p-3 text-white text-xs"><option value="">Choose the team this camper joins…</option>${state.teams.filter(t=>t.id!==state.builder.losingTeamId).map(t=>`<option value="${t.id}" ${state.builder.swapTargetTeamId===t.id?'selected':''}>${t.name}</option>`).join('')}</select>` : `<p class="text-[11px] text-gray-400 mb-2">Choose a member of another team. Both contestants exchange teams.</p><div class="flex flex-wrap gap-2 justify-center">${state.builder.activeCastCache.filter(c=>c.teamId && c.teamId!==state.builder.losingTeamId).map(c=>`<button onclick="selectSwapPartner('${c.id}')" class="flex items-center gap-2 p-2 rounded-xl border ${state.builder.swapPartnerId===c.id?'border-indigo-400 bg-indigo-950':'border-gray-700 bg-gray-900'}"><img src="${c.img}" class="w-9 h-9 ${state.config.avatarShape}"><span class="text-xs text-white font-bold">${c.name}</span></button>`).join('')}</div><label class="block text-indigo-300 font-bold text-[10px] mt-3 mb-1 uppercase tracking-widest">Custom motivation during the choice</label><textarea oninput="state.builder.swapReason=this.value" rows="2" class="w-full bg-gray-900 border border-indigo-500/30 rounded-lg p-3 text-gray-200 text-sm" placeholder="Write what the contestant says and why they chose this person…">${state.builder.swapReason || ''}</textarea>`}</div>` : ''}
                         </div>
                     ` : ''}
                 `;
@@ -1858,7 +1860,7 @@
 
         function saveVisualEpisode() {
             const charObj = getChar(state.builder.eliminatedId);
-            const swapMode = !state.builder.isMerge ? state.config.swapTeamMode : 'off';
+            const swapMode = !state.builder.isMerge ? state.builder.swapMode : 'off';
             const isSwap = ['transfer','exchange'].includes(swapMode);
             let swapData = null;
             if (isSwap) {
