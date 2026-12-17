@@ -1160,9 +1160,9 @@
                     <!-- Bottom Controls -->
                     <div class="bg-gray-900 p-4 px-6 flex justify-between items-center z-20 border-t border-gray-850">
                         <div id="builder-instructions" class="font-semibold text-gray-300 text-sm flex-1"></div>
-                        <div class="flex gap-2">
-                            ${state.builder.step > 0 ? `<button onclick="builderSetStep(${state.builder.step - 1})" class="bg-gray-800 hover:bg-gray-755 text-white px-6 py-2 rounded-xl font-bold text-sm">Back</button>` : ''}
-                            <button id="builder-next-btn" class="bg-yellow-500 hover:bg-yellow-400 text-black px-8 py-2 rounded-xl font-bold text-sm transition transform active:scale-95 shadow">Next ➔</button>
+                        <div class="flex items-center gap-3">
+                            <button onclick="builderSetStep(Math.max(0, state.builder.step - 1))" aria-label="Previous step" title="Previous step" ${state.builder.step === 0 ? 'disabled' : ''} class="w-11 h-11 flex items-center justify-center rounded-full border-2 border-gray-700 bg-gray-800 text-white text-2xl font-black transition hover:border-yellow-400 hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:border-gray-700 disabled:hover:bg-gray-800">←</button>
+                            <button id="builder-next-btn" class="bg-yellow-500 hover:bg-yellow-400 text-black min-w-32 px-6 py-3 rounded-xl font-black text-sm transition transform active:scale-95 shadow flex items-center justify-center gap-2">NEXT →</button>
                         </div>
                     </div>
 
