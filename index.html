@@ -1124,6 +1124,7 @@
             
             state.builder.currentEpNum = state.episodes.length + 1;
             state.builder.step = 0;
+            state.builder.previousScreenSnapshot = null;
             state.builder.activeCastCache = getActiveChars();
             resetBuilderTemp();
             state.builder.preEpisodeTeamSnapshot = state.characters.map(c => ({ id: c.id, teamId: c.teamId }));
@@ -1165,7 +1166,7 @@
                     <div class="bg-gray-900 p-4 px-6 flex justify-between items-center z-20 border-t border-gray-850">
                         <div id="builder-instructions" class="font-semibold text-gray-300 text-sm flex-1"></div>
                         <div class="flex items-center gap-3">
-                            <button onclick="builderSetStep(Math.max(0, state.builder.step - 1))" aria-label="Previous step" title="Previous step" ${state.builder.step === 0 ? 'disabled' : ''} class="w-11 h-11 flex items-center justify-center rounded-full border-2 border-gray-700 bg-gray-800 text-white text-2xl font-black transition hover:border-yellow-400 hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:border-gray-700 disabled:hover:bg-gray-800">←</button>
+                            <button onclick="builderGoBack()" aria-label="Previous step" title="Previous step" ${state.builder.step === 0 && !state.builder.previousScreenSnapshot ? 'disabled' : ''} class="w-11 h-11 flex items-center justify-center rounded-full border-2 border-gray-700 bg-gray-800 text-white text-2xl font-black transition hover:border-yellow-400 hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:border-gray-700 disabled:hover:bg-gray-800">←</button>
                             <button id="builder-next-btn" class="bg-yellow-500 hover:bg-yellow-400 text-black min-w-32 px-6 py-3 rounded-xl font-black text-sm transition transform active:scale-95 shadow flex items-center justify-center gap-2">NEXT →</button>
                         </div>
                     </div>
@@ -1667,6 +1668,20 @@
             saveState(); renderBuilderPreviewArea();
         }
         function builderSetStep(step) { state.builder.step = step; renderBuilderPreviewArea(); }
+        function builderGoBack() {
+            if (state.builder.step > 0) {
+                state.builder.step--;
+                renderBuilderPreviewArea();
+                return;
+            }
+            const snapshot = state.builder.previousScreenSnapshot;
+            if (!snapshot || state.episodes.length === 0) return;
+            // Riapre l'episodio appena registrato, annullando solo la registrazione più recente.
+            undoLastEpisode();
+            Object.assign(state.builder, JSON.parse(JSON.stringify(snapshot)));
+            state.builder.previousScreenSnapshot = null;
+            renderVisualBuilder();
+        }
         function selectSwapPartner(id) { state.builder.swapPartnerId = id; saveState(); renderBuilderPreviewArea(); }
         function builderNextStep() { state.builder.step++; renderBuilderPreviewArea(); }
         function selectLosingTeam(id) { state.builder.losingTeamId = id; resetBuilderSetupOnMod(); renderBuilderPreviewArea(); }
@@ -1891,6 +1906,9 @@
         }
 
         function saveVisualEpisode() {
+            // Conserva la schermata appena completata, così Indietro può riaprirla anche dopo il passaggio al nuovo episodio.
+            const previousScreenSnapshot = JSON.parse(JSON.stringify(state.builder));
+            delete previousScreenSnapshot.previousScreenSnapshot;
             const charObj = getChar(state.builder.eliminatedId);
             const swapMode = !state.builder.isMerge ? state.builder.swapMode : 'off';
             const isSwap = ['transfer','exchange'].includes(swapMode);
@@ -1935,6 +1953,7 @@
             
             resetBuilderTemp();
             state.builder.preEpisodeTeamSnapshot = state.characters.map(c => ({ id: c.id, teamId: c.teamId }));
+            state.builder.previousScreenSnapshot = previousScreenSnapshot;
             
             if (state.builder.activeCastCache.length <= 1) {
                 finishBuilding();
