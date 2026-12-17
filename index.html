@@ -12,13 +12,21 @@
             --td-green: #2d6a4f;
             --td-wood: #8b5a2b;
             --td-dark: #1b4332;
+            --td-gold: #fbbf24;
+            --td-indigo: #6366f1;
         }
         body {
             font-family: 'Inter', sans-serif;
             background-color: #0f172a;
             color: #f8fafc;
             overflow-x: hidden;
+            background-image: radial-gradient(ellipse at 15% 10%, rgba(99,102,241,.13), transparent 35%), radial-gradient(ellipse at 85% 85%, rgba(245,158,11,.10), transparent 35%);
         }
+        button, select, input, textarea { transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease, background-color .18s ease; }
+        button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
+        .wood-panel { background: linear-gradient(145deg, rgba(125,75,35,.98), rgba(65,39,23,.98)); border-color: #b7793e; }
+        #app-container { isolation: isolate; }
+        .char-img { object-fit: cover; box-shadow: 0 8px 22px rgba(0,0,0,.35); }
         h1, h2, h3, h4, .td-font {
             font-family: 'Bangers', cursive;
             letter-spacing: 2.5px;
@@ -365,7 +373,8 @@
                 seasonTitle: 'TOTAL DRAMA ISLAND',
                 bgMain: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1920&q=80',
                 bgElimination: 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=1920&q=80',
-                avatarShape: 'avatar-circle'
+                avatarShape: 'avatar-circle',
+                swapTeamMode: 'off'
             },
             teams: [
                 { id: 't1', name: 'Screaming Gophers', color: '#16a34a' },
@@ -397,7 +406,9 @@
                 activeCastCache: [],
                 isFinale: false,
                 finaleType: null, // 'jury' o 'direct'
-                winnerId: null
+                winnerId: null,
+                earlySwapApplied: false, earlySwapCharacterId: '', earlySwapTeamId: '',
+                swapTargetTeamId: '', swapPartnerId: '', swapReason: ''
             },
 
             // Cinematic Player State
@@ -459,6 +470,7 @@
                     const parsed = JSON.parse(saved);
                     state.phase = parsed.phase || state.phase;
                     if(parsed.config) state.config = { ...state.config, ...parsed.config };
+                    if (!state.config.swapTeamMode) state.config.swapTeamMode = 'off';
                     if(parsed.teams) state.teams = parsed.teams;
                     if(parsed.characters) state.characters = parsed.characters;
                     if(parsed.episodes) state.episodes = parsed.episodes;
@@ -888,6 +900,17 @@
                             </div>
                         </div>
 
+                        <div class="bg-gradient-to-br from-indigo-950/80 to-gray-950 p-4 rounded-2xl border border-indigo-500/30 shadow-lg">
+                            <div class="flex items-center justify-between gap-3 mb-2"><h3 class="font-bold text-white text-sm">🔀 Swap Team System</h3><span class="text-[9px] uppercase tracking-widest text-indigo-300 font-black">Season rule</span></div>
+                            <p class="text-[11px] text-gray-400 mb-3">Choose how team changes work during this season.</p>
+                            <select id="swap-team-mode" class="w-full p-3 bg-gray-900 border border-indigo-500/40 rounded-xl text-white text-xs font-bold">
+                                <option value="off" ${state.config.swapTeamMode === 'off' ? 'selected' : ''}>Disabled</option>
+                                <option value="early" ${state.config.swapTeamMode === 'early' ? 'selected' : ''}>1 · Early episode swap — I choose a camper and destination team</option>
+                                <option value="transfer" ${state.config.swapTeamMode === 'transfer' ? 'selected' : ''}>2 · Campfire transfer — most-voted camper moves to my chosen team</option>
+                                <option value="exchange" ${state.config.swapTeamMode === 'exchange' ? 'selected' : ''}>3 · Campfire exchange — most-voted camper chooses someone to trade teams with</option>
+                            </select>
+                        </div>
+
                         <div class="bg-gray-950 p-4 rounded-2xl border border-gray-800">
                             <h3 class="font-bold text-white mb-2 text-sm flex justify-between items-center">
                                 <span>Add Team</span>
@@ -964,6 +987,7 @@
             document.getElementById('shapeSelect').onchange = (e) => { state.config.avatarShape = e.target.value; renderSetup(); };
             document.getElementById('setup-bg').onchange = (e) => { state.config.bgMain = e.target.value; };
             document.getElementById('setup-bg-elim').onchange = (e) => { state.config.bgElimination = e.target.value; };
+            document.getElementById('swap-team-mode').onchange = (e) => { state.config.swapTeamMode = e.target.value; saveState(); };
             document.getElementById('setup-add-team-btn').onclick = addTeam;
             document.getElementById('setup-add-char-btn').onclick = addCharacter;
 
@@ -1093,6 +1117,8 @@
             state.builder.eliminationReason = '';
             state.builder.finaleType = null;
             state.builder.winnerId = null;
+            state.builder.earlySwapApplied = false; state.builder.earlySwapCharacterId = ''; state.builder.earlySwapTeamId = '';
+            state.builder.swapTargetTeamId = ''; state.builder.swapPartnerId = ''; state.builder.swapReason = '';
         }
 
         function startVisualBuilder() {
@@ -1260,10 +1286,16 @@
                     `;
                 }
 
+                const earlySwapPanel = state.config.swapTeamMode === 'early' && !state.builder.isMerge ? `
+                    <div class="absolute bottom-4 left-4 right-4 z-30 bg-indigo-950/95 border border-indigo-400/40 rounded-2xl p-3 shadow-2xl max-w-3xl mx-auto">
+                        <div class="flex flex-wrap items-center gap-2 mb-2"><strong class="text-indigo-200 text-xs uppercase tracking-wider">🔀 Episode opening swap</strong><span class="text-[10px] text-gray-400">Choose a camper and destination team before the challenge.</span></div>
+                        <div class="flex flex-wrap gap-2"><select id="early-swap-character" class="flex-1 min-w-[150px] bg-gray-900 border border-gray-700 rounded-lg p-2 text-white text-xs"><option value="">Choose camper…</option>${activeCast.map(c=>`<option value="${c.id}" ${state.builder.earlySwapCharacterId===c.id?'selected':''}>${c.name}</option>`).join('')}</select><select id="early-swap-team" class="flex-1 min-w-[150px] bg-gray-900 border border-gray-700 rounded-lg p-2 text-white text-xs"><option value="">Choose destination…</option>${state.teams.map(t=>`<option value="${t.id}" ${state.builder.earlySwapTeamId===t.id?'selected':''}>${t.name}</option>`).join('')}</select><button onclick="applyEarlySwap()" class="bg-indigo-500 hover:bg-indigo-400 text-white px-4 py-2 rounded-lg text-xs font-black">Apply swap</button></div>
+                        ${state.builder.earlySwapApplied ? `<p class="text-emerald-300 text-[10px] mt-2">✓ ${getChar(state.builder.earlySwapCharacterId)?.name || 'Camper'} moved to ${getTeam(state.builder.earlySwapTeamId)?.name || 'the selected team'}.</p>` : ''}</div>` : '';
                 area.innerHTML = `
                     <h2 class="absolute top-4 left-6 text-4xl td-font text-white drop-shadow-md z-20">Episode ${state.builder.currentEpNum} Intro</h2>
                     ${previousEliminatedHtml}
                     ${teamsLayout}
+                    ${earlySwapPanel}
                 `;
             } 
             else if (state.builder.step === 1) {
@@ -1572,9 +1604,11 @@
                     </div>
                     
                     ${state.builder.eliminatedId ? `
-                        <div class="w-full max-w-2xl z-30 slide-up bg-gray-950/95 border border-red-900/50 p-4 rounded-2xl shadow-2xl mt-8">
-                            <label class="block text-red-400 font-bold text-[10px] mb-2 uppercase tracking-widest">Reason for Elimination (Appears at the end of the episode)</label>
-                            <textarea oninput="state.builder.eliminationReason = this.value" class="w-full bg-gray-900 border border-gray-800 rounded-lg p-3 text-gray-200 text-sm focus:border-red-500 focus:outline-none transition resize-none custom-scroll" rows="2" placeholder="e.g. They cost the team the challenge...">${state.builder.eliminationReason || ''}</textarea>
+                        <div class="w-full max-w-2xl z-30 slide-up bg-gray-950/95 border border-indigo-500/30 p-4 rounded-2xl shadow-2xl mt-8">
+                            <label class="block text-indigo-200 font-bold text-[10px] mb-2 uppercase tracking-widest">Reason / Swap explanation</label>
+                            <textarea oninput="state.builder.eliminationReason = this.value" class="w-full bg-gray-900 border border-gray-800 rounded-lg p-3 text-gray-200 text-sm focus:border-indigo-400 focus:outline-none transition resize-none custom-scroll" rows="2" placeholder="Explain the decision...">${state.builder.eliminationReason || ''}</textarea>
+                            ${['transfer','exchange'].includes(state.config.swapTeamMode) && !state.builder.isMerge ? `<div class="mt-3 pt-3 border-t border-indigo-500/20"><label class="block text-indigo-300 font-bold text-[10px] mb-2 uppercase tracking-widest">🔀 Swap destination</label>
+                            ${state.config.swapTeamMode === 'transfer' ? `<select id="swap-target-team" onchange="state.builder.swapTargetTeamId=this.value" class="w-full bg-gray-900 border border-indigo-500/40 rounded-lg p-3 text-white text-xs"><option value="">Choose the team this camper joins…</option>${state.teams.filter(t=>t.id!==state.builder.losingTeamId).map(t=>`<option value="${t.id}" ${state.builder.swapTargetTeamId===t.id?'selected':''}>${t.name}</option>`).join('')}</select>` : `<p class="text-[11px] text-gray-400 mb-2">Choose a member of another team. Both contestants exchange teams.</p><div class="flex flex-wrap gap-2 justify-center">${state.builder.activeCastCache.filter(c=>c.teamId && c.teamId!==state.builder.losingTeamId).map(c=>`<button onclick="selectSwapPartner('${c.id}')" class="flex items-center gap-2 p-2 rounded-xl border ${state.builder.swapPartnerId===c.id?'border-indigo-400 bg-indigo-950':'border-gray-700 bg-gray-900'}"><img src="${c.img}" class="w-9 h-9 ${state.config.avatarShape}"><span class="text-xs text-white font-bold">${c.name}</span></button>`).join('')}</div><label class="block text-indigo-300 font-bold text-[10px] mt-3 mb-1 uppercase tracking-widest">Custom motivation during the choice</label><textarea oninput="state.builder.swapReason=this.value" rows="2" class="w-full bg-gray-900 border border-indigo-500/30 rounded-lg p-3 text-gray-200 text-sm" placeholder="Write what the contestant says and why they chose this person…">${state.builder.swapReason || ''}</textarea>`}</div>` : ''}
                         </div>
                     ` : ''}
                 `;
@@ -1582,7 +1616,15 @@
         }
 
         // --- STREAMING_CHUNK: Setting up navigation triggers inside visual editor... ---
+        function applyEarlySwap() {
+            const charId = document.getElementById('early-swap-character')?.value, teamId = document.getElementById('early-swap-team')?.value, camper = getChar(charId);
+            if (!camper || !teamId || !getTeam(teamId)) return customAlert('Choose both a contestant and a destination team.');
+            if (camper.teamId === teamId) return customAlert('That contestant is already in this team.');
+            if (state.builder.earlySwapApplied) return customAlert('An opening swap has already been applied for this episode.');
+            state.builder.earlySwapCharacterId = charId; state.builder.earlySwapTeamId = teamId; state.builder.earlySwapApplied = true; camper.teamId = teamId; saveState(); renderBuilderPreviewArea();
+        }
         function builderSetStep(step) { state.builder.step = step; renderBuilderPreviewArea(); }
+        function selectSwapPartner(id) { state.builder.swapPartnerId = id; renderBuilderPreviewArea(); }
         function builderNextStep() { state.builder.step++; renderBuilderPreviewArea(); }
         function selectLosingTeam(id) { state.builder.losingTeamId = id; resetBuilderSetupOnMod(); renderBuilderPreviewArea(); }
         function selectImmunity(id) { state.builder.immuneId = id; resetBuilderSetupOnMod(); renderBuilderPreviewArea(); }
@@ -1795,9 +1837,25 @@
 
         function saveVisualEpisode() {
             const charObj = getChar(state.builder.eliminatedId);
-            charObj.status = 'eliminated';
-            charObj.placement = state.builder.activeCastCache.length;
-
+            const swapMode = !state.builder.isMerge ? state.config.swapTeamMode : 'off';
+            const isSwap = ['transfer','exchange'].includes(swapMode);
+            let swapData = null;
+            if (isSwap) {
+                if (swapMode === 'transfer') {
+                    const destination = getTeam(state.builder.swapTargetTeamId);
+                    if (!destination || destination.id === charObj.teamId) return customAlert('Choose a different destination team for the swap.');
+                    swapData = { mode: 'transfer', characterId: charObj.id, fromTeamId: charObj.teamId, toTeamId: destination.id, reason: state.builder.eliminationReason || 'The contestant was transferred to another team.' };
+                    charObj.teamId = destination.id;
+                } else {
+                    const partner = getChar(state.builder.swapPartnerId);
+                    if (!partner || !partner.teamId || partner.teamId === charObj.teamId) return customAlert('Choose a contestant from the other team to exchange teams with.');
+                    const oldTeam = charObj.teamId, partnerTeam = partner.teamId;
+                    swapData = { mode: 'exchange', characterId: charObj.id, partnerId: partner.id, fromTeamId: oldTeam, toTeamId: partnerTeam, reason: state.builder.eliminationReason || 'The contestant was moved to the other team.', choiceReason: state.builder.swapReason || 'They chose this contestant for the exchange.' };
+                    charObj.teamId = partnerTeam; partner.teamId = oldTeam;
+                }
+                charObj.status = 'active'; charObj.placement = null;
+            } else { charObj.status = 'eliminated'; charObj.placement = state.builder.activeCastCache.length; }
+            const earlySwap = state.builder.earlySwapApplied ? { characterId: state.builder.earlySwapCharacterId, toTeamId: state.builder.earlySwapTeamId } : null;
             state.episodes.push({
                 num: state.builder.currentEpNum,
                 isMerge: state.builder.isMerge,
@@ -1806,8 +1864,9 @@
                 votes: [...state.builder.votes],
                 safeOrder: [...state.builder.safeOrder],
                 eliminatedId: state.builder.eliminatedId,
+                isSwap, swap: swapData, earlySwap,
                 eliminationReason: state.builder.eliminationReason || "Voted out by the cast.",
-                placement: state.builder.activeCastCache.length,
+                placement: isSwap ? null : state.builder.activeCastCache.length,
                 teamSnapshot: state.characters.map(c => ({ id: c.id, teamId: c.teamId })) // Snapshot delle squadre
             });
 
@@ -1906,7 +1965,8 @@
                 state.player.slides.push({ type: 'TITLE', data: ep });
                 
                 const prevEp = i > 0 ? state.episodes[i - 1] : null;
-                state.player.slides.push({ type: 'OVERVIEW', data: ep, prevEliminatedId: prevEp ? prevEp.eliminatedId : null });
+                state.player.slides.push({ type: 'OVERVIEW', data: ep, prevEliminatedId: prevEp && !prevEp.isSwap ? prevEp.eliminatedId : null });
+                if (ep.earlySwap) state.player.slides.push({ type: 'SWAP_START', data: ep });
                 
                 if (!ep.isMerge && ep.losingTeamId) {
                     state.player.slides.push({ type: 'LOSING_TEAM', data: ep });
@@ -1920,7 +1980,7 @@
                     state.player.slides.push({ type: 'VOTES', data: ep });
                 }
 
-                state.player.slides.push({ type: 'ELIMINATION_REVEAL', data: ep });
+                state.player.slides.push({ type: ep.isSwap ? 'SWAP_REVEAL' : 'ELIMINATION_REVEAL', data: ep });
             }
 
             state.player.slides.push({ type: 'END_SEASON' });
@@ -2298,6 +2358,12 @@
                     setTimeout(() => el.classList.remove('opacity-0'), index * 150);
                 });
             }
+            else if (slide.type === 'SWAP_START' || slide.type === 'SWAP_REVEAL') {
+                screen.style.backgroundImage = `linear-gradient(rgba(15,23,42,0.72), rgba(15,23,42,0.92)), url('${state.config.bgMain}')`;
+                const opening = slide.type === 'SWAP_START', info = opening ? slide.data.earlySwap : slide.data.swap;
+                const camper = getChar(info.characterId), destination = getTeam(info.toTeamId), partner = info.partnerId ? getChar(info.partnerId) : null;
+                screen.innerHTML = `<div class="flex flex-col items-center justify-center text-center p-8 max-w-3xl fade-in"><span class="text-indigo-300 font-black uppercase tracking-[0.3em] text-xs mb-4">${opening ? 'Episode twist' : 'Campfire twist'}</span><h1 class="text-5xl md:text-7xl text-white td-font mb-8">${opening ? 'TEAM CHANGE!' : 'YOU ARE NOT ELIMINATED!'}</h1><div class="flex items-center justify-center gap-5 md:gap-10 bg-gray-950/80 border border-indigo-400/40 rounded-3xl p-6 md:p-8 shadow-2xl"><div class="flex flex-col items-center"><img src="${camper.img}" class="w-28 h-28 ${state.config.avatarShape} border-4 border-indigo-400"><b class="text-white td-font text-xl mt-3">${camper.name}</b></div><span class="text-4xl text-indigo-300">⇄</span><div class="flex flex-col items-center">${partner ? `<img src="${partner.img}" class="w-28 h-28 ${state.config.avatarShape} border-4 border-indigo-400"><b class="text-white td-font text-xl mt-3">${partner.name}</b>` : `<div class="w-28 h-28 rounded-full bg-indigo-950 border-4 border-indigo-400 flex items-center justify-center text-4xl">🏕️</div><b class="text-white td-font text-xl mt-3">${destination?.name || 'Destination team'}</b>`}</div></div><p class="text-indigo-200 text-sm mt-6 max-w-xl">${opening ? 'The host has changed the team lineup before the challenge.' : (info.choiceReason || info.reason || 'A new team arrangement changes the game.')}</p>${!opening && info.reason ? `<p class="text-gray-300 italic text-sm mt-3 max-w-xl">“${info.reason}”</p>` : ''}<p class="text-gray-500 text-xs mt-5">The contestant remains in the competition.</p></div>`;
+            }
             else if (slide.type === 'ELIMINATION_REVEAL') {
                 screen.style.backgroundImage = `linear-gradient(rgba(15,23,42,0.85), rgba(15,23,42,0.95)), url('${state.config.bgElimination}')`;
                 const c = getChar(slide.data.eliminatedId);
@@ -2564,6 +2630,13 @@
         }
 
         function triggerEliminationDrama(ep) {
+            if (ep.isSwap) {
+                const speaker = document.getElementById('ceremony-speaker'), c = getChar(ep.eliminatedId);
+                if (speaker) speaker.innerHTML = `🔀 <b class="text-indigo-300">CHRIS:</b> "${c.name}, you're not leaving the island... you're switching teams!"`;
+                const card = document.getElementById(`play-camp-${ep.eliminatedId}`);
+                if (card) card.classList.add('border-indigo-400','bg-indigo-950/50','scale-105');
+                return;
+            }
             const elimId = ep.eliminatedId;
             const contender = document.getElementById(`play-camp-${elimId}`);
             const img = document.getElementById(`play-img-${elimId}`);
@@ -2768,6 +2841,8 @@
         window.builderSetStep = builderSetStep;
         window.builderNextStep = builderNextStep;
         window.selectLosingTeam = selectLosingTeam;
+        window.applyEarlySwap = applyEarlySwap;
+        window.selectSwapPartner = selectSwapPartner;
         window.selectImmunity = selectImmunity;
         window.setFinaleType = setFinaleType;
         window.selectWinner = selectWinner;
